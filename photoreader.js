@@ -67,16 +67,24 @@ const PhotoReader = (() => {
   }
 
   /* ---------- 机の色・形の道具 ---------- */
-  function tableColor(px, w, h) {
-    // いちばん多い色（机）を、粗いヒストグラムで
+  function tableColor(px, w, h) { return tableColors(px, w, h, 1)[0]; }
+  /** 多い色の上から k こ（たがいに似ていない色）。机のほかに、画面のふちや床が多く写っていることがあるので、いくつか試す */
+  function tableColors(px, w, h, k = 4) {
     const bins = new Map();
     for (let y = 0; y < h; y += 3) for (let x = 0; x < w; x += 3) {
-      const i = (y * w + x) * 4, k = (px[i] >> 4) << 8 | (px[i + 1] >> 4) << 4 | (px[i + 2] >> 4);
-      bins.set(k, (bins.get(k) || 0) + 1);
+      const i = (y * w + x) * 4, b = (px[i] >> 4) << 8 | (px[i + 1] >> 4) << 4 | (px[i + 2] >> 4);
+      bins.set(b, (bins.get(b) || 0) + 1);
     }
-    let bk = 0, bn = 0; for (const [k, n] of bins) if (n > bn) { bn = n; bk = k; }
-    // そのビンに近い色の平均
-    const c0 = [((bk >> 8) & 15) * 16 + 8, ((bk >> 4) & 15) * 16 + 8, (bk & 15) * 16 + 8];
+    const out = [];
+    for (const [bk] of [...bins].sort((a, b) => b[1] - a[1])) {
+      const c0 = [((bk >> 8) & 15) * 16 + 8, ((bk >> 4) & 15) * 16 + 8, (bk & 15) * 16 + 8];
+      if (out.some(c => Math.abs(c[0] - c0[0]) + Math.abs(c[1] - c0[1]) + Math.abs(c[2] - c0[2]) < 70)) continue;
+      out.push(avgNear(px, w, h, c0));
+      if (out.length >= k) break;
+    }
+    return out;
+  }
+  function avgNear(px, w, h, c0) {
     let r = 0, g = 0, b = 0, m = 0;
     for (let y = 0; y < h; y += 3) for (let x = 0; x < w; x += 3) {
       const i = (y * w + x) * 4;
@@ -182,7 +190,7 @@ const PhotoReader = (() => {
     for (let i = 0, j = 0; i < m.length; i++, j += 4) m[i] = Math.abs(px[j] - table[0]) + Math.abs(px[j + 1] - table[1]) + Math.abs(px[j + 2] - table[2]) > 70 ? 1 : 0;
     const m3 = erode(dilate(m, w, h), w, h);
     const side = Math.max(w, h);
-    const { lab, comps } = components(m3, w, h, Math.pow(side / 16, 2), Math.pow(side / 2.5, 2));
+    const { lab, comps } = components(m3, w, h, Math.pow(side / 26, 2), Math.pow(side / 2.5, 2));   // スキャンでは画面が遠く、カードが小さく写ることがあるので、小さめまで探す
     const cards = [], rest = [];
     const asCard = (lb, id, bb, grow) => {
       const pts = [];
@@ -419,8 +427,13 @@ const PhotoReader = (() => {
     const f = (img.width || img.naturalWidth) / w;   // 元の写真は何倍か
     const px = canvas.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, h).data;
     await tick(); onStep('カードを探しているよ');
-    const table = tableColor(px, w, h);
-    const cards = findCards(px, w, h, table);
+    // 机の色の候補をいくつか試し、カードがいちばん多く見つかった色を机とする（画面をうつしたときや、床・ふちが写ったとき用）
+    let table = null, cards = [];
+    for (const t of tableColors(px, w, h, 4)) {
+      const cs = findCards(px, w, h, t);
+      if (cs.length > cards.length) { table = t; cards = cs; }
+    }
+    if (!table) table = tableColor(px, w, h);
     // カードはどれも同じ大きさ（65mm）。板の大きさは、写真の中のふつうのカードの大きさとくらべる（コマがくっついて大きく見えるカードもあるので）
     const sides = cards.map(c => c.side).sort((a, b) => a - b), med = sides[sides.length >> 1];
     await tick(); onStep('スタンプと数字とカードを読んでいるよ');
