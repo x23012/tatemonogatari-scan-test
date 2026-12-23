@@ -1,0 +1,23 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>スキャンためし用の画像</title>
+<style>
+body{font-family:sans-serif;margin:16px;background:#f6ecd6;color:#1d2e5c}
+h1{font-size:20px}p{line-height:1.6}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+div.c{display:block;background:#fff;border-radius:12px;padding:8px;text-decoration:none;color:inherit;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+div.c img{width:100%;border-radius:8px;display:block}div.c b{display:block;margin-top:6px}
+#full{position:fixed;inset:0;background:#000;display:none;align-items:center;justify-content:center;cursor:zoom-out}
+#full img{max-width:100%;max-height:100%}
+</style></head><body>
+<h1>スキャンためし用の画像（机にカードとスタンプをならべた絵）</h1>
+<p>パソコンの画面でこのページを開き、絵をクリックすると画面いっぱいに出ます。スマホのアプリの「カメラで読む」→「写真を撮らずにスキャン（ためし）」で、画面をうつしてください。<br>
+色はスタンプの色（くろ・あか・あお・みどり）、数はカードのまい数です。正しい月とカードは、絵と同じ名前の「_正解.txt」に書いてあります。</p>
+<div class="grid" id="g"></div>
+<div id="full"><img alt=""></div>
+<script>
+const C={black:'くろ',red:'あか',blue:'あお',green:'みどり'};
+const g=document.getElementById('g'),full=document.getElementById('full');
+for(const c of Object.keys(C))for(const n of [4,6,12]){const f=`${c}_${n}.jpg`;const a=document.createElement('div');a.className='c';a.innerHTML=`<img src="${f}" loading="lazy" alt=""><b>${C[c]}・${n}まい</b><a href="${c}_${n}_正解.txt">正解</a>`;
+ a.querySelector('img').style.cursor='zoom-in';a.querySelector('img').onclick=()=>{full.querySelector('img').src=f;full.style.display='flex';full.requestFullscreen?.().catch(()=>{});};g.append(a);}
+full.onclick=()=>{full.style.display='none';document.fullscreenElement&&document.exitFullscreen();};
+</script></body></html>
